@@ -21,13 +21,36 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-          cache: gradle
+
+      # проект может лежать в корне, во вложенной папке или архивом .zip
+      - name: Find project
+        id: project
+        run: |
+          find_project() { find . -name settings.gradle -not -path './.git/*' -printf '%d %h\n' | sort -n | head -1 | cut -d' ' -f2-; }
+          dir="$(find_project)"
+          if [ -z "$dir" ]; then
+            zip="$(find . -name '*.zip' -not -path './.git/*' | sort -V | tail -1)"
+            if [ -n "$zip" ]; then
+              echo "Unpacking $zip"
+              unzip -q -o "$zip" -d unpacked
+              dir="$(find_project)"
+            fi
+          fi
+          if [ -z "$dir" ] || [ ! -f "$dir/gradle/wrapper/gradle-wrapper.jar" ] || [ ! -f "$dir/build.gradle" ]; then
+            echo "::error::Mod files are missing. Upload build.gradle, settings.gradle, gradle.properties, gradlew, gradle/ and src/ (or the whole .zip)."
+            echo "Files in the repository:"
+            find . -maxdepth 3 -not -path './.git*'
+            exit 1
+          fi
+          echo "Project folder: $dir"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
 
       - name: Build
+        working-directory: ${{ steps.project.outputs.dir }}
         run: bash ./gradlew build --no-daemon --stacktrace -Pminecraft_version=${{ matrix.mc }} -Pfabric_api_version=${{ matrix.api }}
 
       - uses: actions/upload-artifact@v6
         with:
           name: schoolvisuals-${{ matrix.mc }}
-          path: build/libs/*.jar
+          path: ${{ steps.project.outputs.dir }}/build/libs/*.jar
           if-no-files-found: error
