@@ -1,9 +1,10 @@
-name: build
 
+name: build
+ 
 on:
   push:
   workflow_dispatch:
-
+ 
 jobs:
   build:
     name: Minecraft ${{ matrix.mc }}
@@ -16,12 +17,12 @@ jobs:
           - { mc: "1.21.4", api: "0.119.4+1.21.4" }
     steps:
       - uses: actions/checkout@v5
-
+ 
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 21
-
+          java-version: 25 # Loom 1.20 запускается на Java 25; мод всё равно собирается под Java 21
+ 
       # проект может лежать в корне, во вложенной папке или архивом .zip
       - name: Find project
         id: project
@@ -44,11 +45,11 @@ jobs:
           fi
           echo "Project folder: $dir"
           echo "dir=$dir" >> "$GITHUB_OUTPUT"
-
+ 
       - name: Build
         working-directory: ${{ steps.project.outputs.dir }}
-        run: bash ./gradlew build --no-daemon --stacktrace -Pminecraft_version=${{ matrix.mc }} -Pfabric_api_version=${{ matrix.api }}
-
+        run: bash ./gradlew build --no-daemon -Pminecraft_version=${{ matrix.mc }} -Pfabric_api_version=${{ matrix.api }}
+ 
       - uses: actions/upload-artifact@v6
         with:
           name: schoolvisuals-${{ matrix.mc }}
